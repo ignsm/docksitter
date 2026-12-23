@@ -36,11 +36,13 @@ Set **Display** to the monitor. If you disconnect the monitor, the Dock goes to 
 
 ### A full-screen app on the main display
 
-<img src="docs/full-screen.png" alt="Optional: while an app fills the main display, you can open the Dock on the second display. When you leave full screen, the Dock returns to the main display.">
+<img src="docs/full-screen.png" alt="Optional: while an app fills the main display, the Dock moves to the second display. When you leave full screen, the Dock returns to the main display.">
 
 By default, the Dock stays on its display even when an app fills the screen.
 
-To use the Dock on the second display during that time, turn on **Let the Dock open on another display**. Move the cursor to the same edge of the second display to open the Dock there. When you leave full screen, DockSitter moves the Dock back.
+To use the Dock on the second display during that time, turn on **Move the Dock to a free display**. DockSitter moves the Dock there when the main display shows a full-screen app. If the second display also shows a full-screen app, the Dock does not move.
+
+The Dock returns when you leave full screen. To use it on the main display before that, push the cursor against the bottom edge. The Dock goes back to the second display a few seconds after the cursor leaves it.
 
 ## Install
 
@@ -84,7 +86,7 @@ DockSitter does not read the keyboard or your files. It does not use the network
 macOS has no public function that sets the display of the Dock. DockSitter uses two methods:
 
 1. **Guard.** An event tap reads mouse movement. If the cursor comes within 3 px of an edge that can call the Dock to the wrong display, the app stops it there.
-2. **Move.** If the Dock is on the wrong display, the app pushes the cursor against the correct edge until the Dock arrives. Then it puts the cursor back. This takes up to about 3 seconds.
+2. **Move.** If the Dock is on the wrong display, the app pushes the cursor against the correct edge until the Dock arrives. Then it puts the cursor back. This usually takes less than half a second. The app gives up after 3 seconds.
 
 The app also uses private macOS functions to change the Dock position and to detect full screen. A future macOS version can break them.
 

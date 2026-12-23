@@ -25,7 +25,7 @@ struct SettingsView: View {
             }
             Section {
                 Toggle(isOn: $pinner.allowsElsewhereInFullScreen) {
-                    Text("Let the Dock open on another display")
+                    Text("Move the Dock to a free display")
                     Text("While the chosen display shows a full-screen app. The Dock returns afterwards.")
                 }
                 Toggle("Open at login", isOn: $opensAtLogin)
