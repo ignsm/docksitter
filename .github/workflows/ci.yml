@@ -1,0 +1,18 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v7
+      - run: swift format lint --strict --recursive Package.swift Sources Tests
+      - run: swift test
+      - run: ./scripts/build.sh
