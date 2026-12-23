@@ -21,10 +21,12 @@ final class DockPinner {
         static let spaceChange = Duration.milliseconds(800)
         static let edgeChange = Duration.milliseconds(1200)
         static let displayChange = Duration.seconds(2)
+        static let recallEnd = Duration.seconds(2)
     }
 
     private static let checkInterval: TimeInterval = 3
     private static let maximumMovesPerMinute = 3
+    private static let dockUseMargin: CGFloat = 40
 
     private(set) var displays = Display.connected()
     private(set) var status = Status.off
@@ -43,6 +45,17 @@ final class DockPinner {
     /// Stops the app from taking the cursor over and over when macOS refuses or undoes a move.
     @ObservationIgnored private var hasGivenUp = false
     @ObservationIgnored private var recentMoves: [ContinuousClock.Instant] = []
+    @ObservationIgnored private var hasMovedAway = false
+    /// Set while the user has the Dock back on the full-screen display.
+    @ObservationIgnored private var recallEnd: ContinuousClock.Instant?
+    @ObservationIgnored private var isTargetFullScreen = false {
+        didSet {
+            guard isTargetFullScreen != oldValue else { return }
+            hasMovedAway = false
+            recallEnd = nil
+            resetMoveLimit()
+        }
+    }
 
     init() {
         store.register(defaults: [Key.isEnabled: true])
@@ -88,9 +101,13 @@ final class DockPinner {
         }
     }
 
-    private func recheck(after delay: Duration) {
+    private func resetMoveLimit() {
         hasGivenUp = false
         recentMoves = []
+    }
+
+    private func recheck(after delay: Duration) {
+        resetMoveLimit()
         updateGuard()
         scheduleCheck(after: delay)
     }
@@ -129,27 +146,70 @@ final class DockPinner {
         }
         // The Dock has no frame while it restarts. The next periodic check tries again.
         guard let target, SystemDock.frame != nil else { return }
+        isTargetFullScreen = FullScreenDetector.isFullScreen(target)
+        if isTargetFullScreen && allowsElsewhereInFullScreen {
+            return try await moveAway(from: target)
+        }
         if isDock(on: target) { return update(.pinned) }
-        guard let point = pushPoint(on: target)
-        else { return update(.edgeCovered) }
-        if FullScreenDetector.isFullScreen(target) { return update(.waitingForFullScreen) }
+        guard pushPoint(on: target) != nil else { return update(.edgeCovered) }
+        if isTargetFullScreen { return update(.waitingForFullScreen) }
+        try await moveDock(to: target)
+        if isDock(on: target) {
+            update(.pinned)
+        } else if hasGivenUp {
+            update(.refused)
+        }
+    }
 
+    private func moveAway(from target: Display) async throws {
+        if isDock(on: target), !isRecalled(), let freeDisplay = freeDisplay(besides: target) {
+            try await moveDock(to: freeDisplay)
+        }
+        if isDock(on: target) { return update(.pinned) }
+        hasMovedAway = true
+        recallEnd = nil
+        update(.waitingForFullScreen)
+    }
+
+    /// Only the user brings the Dock back during full screen. It stays until the cursor leaves it.
+    private func isRecalled() -> Bool {
+        if hasMovedAway {
+            hasMovedAway = false
+            resetMoveLimit()
+            recallEnd = .now + Delay.recallEnd
+        }
+        guard let end = recallEnd else { return false }
+        if isCursorNearDock { recallEnd = .now + Delay.recallEnd }
+        return isCursorNearDock || .now < end
+    }
+
+    private var isCursorNearDock: Bool {
+        guard let dock = SystemDock.frame, let cursor = CGEvent(source: nil)?.location else { return false }
+        return dock.insetBy(dx: -Self.dockUseMargin, dy: -Self.dockUseMargin).contains(cursor)
+    }
+
+    private func freeDisplay(besides target: Display) -> Display? {
+        displays.first {
+            $0 != target && pushPoint(on: $0) != nil && !FullScreenDetector.isFullScreen($0)
+        }
+    }
+
+    private func moveDock(to display: Display) async throws {
         let isDragging = NSEvent.pressedMouseButtons != 0
-        guard !isDragging else { return }
+        guard !isDragging, let point = pushPoint(on: display) else { return }
         recentMoves.removeAll { $0 < .now - .seconds(60) }
         guard !hasGivenUp, recentMoves.count < Self.maximumMovesPerMinute else {
             hasGivenUp = true
-            return update(.refused)
+            return
         }
         recentMoves.append(.now)
         update(.moving)
         let hasMoved = try await DockMover(cursorGuard: cursorGuard).move(to: point, edge: edge) {
-            isDock(on: target)
+            isDock(on: display)
         }
         try Task.checkCancellation()
         hasGivenUp = !hasMoved
         updateGuard()
-        update(hasMoved ? .pinned : .refused)
     }
 
     private func updateGuard() {

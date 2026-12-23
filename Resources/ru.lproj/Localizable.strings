@@ -2,8 +2,8 @@
 "Bottom" = "Снизу";
 "Display" = "Экран";
 "Left" = "Слева";
-"Let the Dock open on another display" = "Пускать Dock на другой экран";
 "Main display" = "Основной экран";
+"Move the Dock to a free display" = "Переносить Dock на свободный экран";
 "Moving the Dock…" = "Переношу Dock…";
 "Open Settings…" = "Открыть настройки…";
 "Open at login" = "Запускать при входе";
