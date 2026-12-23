@@ -23,11 +23,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             window.title = "DockSitter"
             window.styleMask = [.titled, .closable]
             window.isReleasedWhenClosed = false
-            window.center()
+            window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
             self.window = window
         }
+        if let window { moveToCursorScreen(window) }
         NSApp.activate()
         window?.makeKeyAndOrderFront(nil)
+    }
+
+    private func moveToCursorScreen(_ window: NSWindow) {
+        let cursor = NSEvent.mouseLocation
+        guard let screen = NSScreen.screens.first(where: { NSMouseInRect(cursor, $0.frame, false) }),
+            !window.isVisible || window.screen != screen
+        else { return }
+        let area = screen.visibleFrame
+        window.setFrameOrigin(
+            NSPoint(x: area.midX - window.frame.width / 2, y: area.midY - window.frame.height / 2))
     }
 
     private var wasOpenedAtLogin: Bool {
